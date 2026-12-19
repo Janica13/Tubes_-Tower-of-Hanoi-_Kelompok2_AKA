@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menara Hanoi - Perbandingan Iteratif vs Rekursif</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2430; --muted:#5d6877; --line:#dde1e7;
+          --it:#1f6feb; --rec:#d9480f; --ok:#1a7f37; --warn:#9a6700; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); line-height:1.5; }
+  header { background:#1d2430; color:#fff; padding:20px 24px; }
+  header h1 { margin:0; font-size:1.35rem; }
+  header p { margin:4px 0 0; color:#b9c2cf; font-size:.92rem; }
+  main { max-width:1000px; margin:0 auto; padding:20px; display:grid; gap:18px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px 20px; }
+  h2 { margin:0 0 12px; font-size:1.05rem; }
+  .form { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:14px; align-items:end; }
+  label { display:block; font-size:.85rem; color:var(--muted); margin-bottom:4px; }
+  select, input[type=number] { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:6px; font-size:1rem; background:#fff; color:var(--ink); }
+  button { padding:9px 16px; border:0; border-radius:6px; font-size:.95rem; cursor:pointer; background:var(--it); color:#fff; }
+  button.sec { background:#e8ebf0; color:var(--ink); }
+  button:disabled { opacity:.55; cursor:not-allowed; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; align-items:center; }
+  .note { font-size:.85rem; color:var(--muted); margin-top:10px; }
+  .warn { color:var(--warn); }
+  .bar { height:8px; background:#e8ebf0; border-radius:4px; overflow:hidden; margin-top:12px; display:none; }
+  .bar > div { height:100%; width:0; background:var(--it); transition:width .15s; }
+  table { width:100%; border-collapse:collapse; font-size:.9rem; }
+  th, td { padding:7px 10px; border-bottom:1px solid var(--line); text-align:right; }
+  th:first-child, td:first-child { text-align:left; }
+  th { background:#f0f2f5; position:sticky; top:0; }
+  .scroll { max-height:340px; overflow:auto; border:1px solid var(--line); border-radius:6px; }
+  .ok { color:var(--ok); font-weight:600; }
+  .bad { color:#cf222e; font-weight:600; }
+  .legend { display:flex; gap:18px; font-size:.88rem; margin-bottom:6px; }
+  .legend i { display:inline-block; width:22px; height:3px; vertical-align:middle; margin-right:6px; }
+  canvas { width:100%; height:360px; display:block; }
+  .steps { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.85rem; max-height:180px; overflow:auto; background:#f0f2f5; padding:10px; border-radius:6px; white-space:pre-wrap; }
+  .empty { color:var(--muted); padding:20px; text-align:center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Simulasi Pemindahan Paket Logistik - Menara Hanoi</h1>
+  <p>Perbandingan running time algoritma iteratif vs rekursif (kompleksitas teoretis O(2<sup>n</sup>))</p>
+</header>
+
+<main>
+  <section id="panel-input">
+    <h2>1. Pengaturan Pengujian</h2>
+    <div class="form">
+      <div>
+        <label for="algo">Algoritma</label>
+        <select id="algo">
+          <option value="both">Bandingkan keduanya</option>
+          <option value="iter">Iteratif saja</option>
+          <option value="rec">Rekursif saja</option>
+        </select>
+      </div>
+      <div>
+        <label for="nmin">n awal (jumlah paket)</label>
+        <input id="nmin" type="number" min="1" max="30" value="1">
+      </div>
+      <div>
+        <label for="nmax">n akhir</label>
+        <input id="nmax" type="number" min="1" max="30" value="25">
+      </div>
+      <div>
+        <label for="nstep">Kelipatan n</label>
+        <input id="nstep" type="number" min="1" max="29" value="1">
+      </div>
+    </div>
+    <div class="row">
+      <button id="run">Jalankan Pengujian</button>
+      <button id="stop" class="sec" disabled>Hentikan</button>
+      <button id="single" class="sec">Hanya satu nilai n (n akhir)</button>
+      <label style="margin:0 0 0 auto"><input type="checkbox" id="logy" checked> Skala logaritmik pada grafik</label>
+    </div>
+    <div class="bar" id="bar"><div id="barfill"></div></div>
+    <p class="note" id="status">Siap. Input n dibatasi 1 sampai 30 karena jumlah langkah 2<sup>n</sup>-1 tumbuh eksponensial
+      (n = 30 berarti 1.073.741.823 langkah).</p>
+    <p class="note warn" id="warnbox"></p>
+  </section>
+
+  <section>
+    <h2>2. Tabel Hasil Running Time</h2>
+    <div class="scroll">
+      <table id="tbl">
+        <thead>
+          <tr><th>n</th><th>Jumlah langkah (2<sup>n</sup>-1)</th><th>Iteratif (ms)</th><th>Rekursif (ms)</th><th>Rekursif / Iteratif</th><th>Validasi</th></tr>
+        </thead>
+        <tbody id="tbody"><tr><td colspan="6" class="empty">Belum ada data. Klik "Jalankan Pengujian".</td></tr></tbody>
+      </table>
+    </div>
+    <div class="row"><button class="sec" id="csv" disabled>Unduh CSV</button></div>
+    <p class="note">Running time adalah rata-rata dari beberapa kali eksekusi untuk n kecil (agar terbaca oleh timer browser)
+      dan satu kali eksekusi untuk n besar. Kedua algoritma benar-benar memindahkan cakram dan memeriksa aturan Menara Hanoi.</p>
+  </section>
+
+  <section>
+    <h2>3. Grafik Running Time</h2>
+    <div class="legend">
+      <span><i style="background:var(--it)"></i>Iteratif</span>
+      <span><i style="background:var(--rec)"></i>Rekursif</span>
+    </div>
+    <canvas id="chart"></canvas>
+  </section>
+
+  <section>
+    <h2>4. Contoh Urutan Pemindahan (n kecil)</h2>
+    <div class="form">
+      <div>
+        <label for="demon">n (maksimal 5)</label>
+        <input id="demon" type="number" min="1" max="5" value="3">
+      </div>
+      <div>
+        <button id="demo" class="sec">Tampilkan langkah</button>
+      </div>
+    </div>
+    <p class="note">A = area penerimaan (asal), B = area sortir sementara, C = area keberangkatan (tujuan).</p>
+    <div class="steps" id="steps">Klik "Tampilkan langkah".</div>
+  </section>
+</main>
+
+<script>
+/* ===================== INTI ALGORITMA (dapat diuji di Node) ===================== */
+// CORE-START
+// Tiga tiang (0=A, 1=B, 2=C). Setiap tiang adalah tumpukan (stack) cakram.
+// Cakram bernomor 1..n, makin besar nomornya makin besar ukurannya.
+function createState(n) {
+  const pegs = [new Int32Array(n + 1), new Int32Array(n + 1), new Int32Array(n + 1)];
+  const top = [0, 0, 0];                       // jumlah isi tiap tiang
+  for (let d = n; d >= 1; d--) pegs[0][top[0]++] = d;   // semua cakram di tiang A, terbesar di bawah
+  return { n, pegs, top, moves: 0, violations: 0, log: null };
+}
+
+// Satu langkah pemindahan: ambil cakram paling atas dari 'from', letakkan di 'to'.
+// Melanggar aturan jika 'from' kosong atau cakram lebih besar diletakkan di atas yang lebih kecil.
+function moveDisk(s, from, to) {
+  if (s.top[from] === 0) { s.violations++; return; }
+  const disk = s.pegs[from][s.top[from] - 1];
+  if (s.top[to] > 0 && s.pegs[to][s.top[to] - 1] < disk) { s.violations++; return; }
+  s.top[from]--;
+  s.pegs[to][s.top[to]++] = disk;
+  s.moves++;
+  if (s.log) s.log.push([disk, from, to]);
+}
+
+// ---------- Algoritma REKURSIF ----------
+// T(n) = 2T(n-1) + 1, T(1) = 1  ->  T(n) = 2^n - 1  ->  O(2^n)
+function hanoiRekursif(s, k, from, to, via) {
+  if (k === 0) return;
+  hanoiRekursif(s, k - 1, from, via, to);
+  moveDisk(s, from, to);
+  hanoiRekursif(s, k - 1, via, to, from);
+}
+
+// ---------- Algoritma ITERATIF ----------
+// Pola siklik: jika n genap, tukar peran tiang sementara dan tiang tujuan pada aturan di bawah
+// (tiang tujuan akhir tetap C).
+// Pada langkah ke-i (i = 1 .. 2^n - 1), satu-satunya perpindahan legal dilakukan antara pasangan tiang:
+//   i mod 3 = 1 -> (asal, tujuan);  i mod 3 = 2 -> (asal, sementara);  i mod 3 = 0 -> (sementara, tujuan)
+// Cakram yang lebih kecil selalu dipindahkan ke tiang yang lebih besar di atasnya (atau tiang kosong).
+function hanoiIteratif(s) {
+  const n = s.n;
+  const src = 0;
+  let aux = 1, dst = 2;
+  if (n % 2 === 0) { aux = 2; dst = 1; }     // n genap: tukar peran B dan C
+  const total = Math.pow(2, n) - 1;
+  const top = s.top, pegs = s.pegs;
+  for (let i = 1; i <= total; i++) {
+    const r = i % 3;
+    let p, q;
+    if (r === 1) { p = src; q = dst; }
+    else if (r === 2) { p = src; q = aux; }
+    else { p = aux; q = dst; }
+    // pindahkan cakram yang lebih kecil ke tiang lawannya (tiang kosong dianggap sangat besar)
+    const tp = top[p] ? pegs[p][top[p] - 1] : 0x7fffffff;
+    const tq = top[q] ? pegs[q][top[q] - 1] : 0x7fffffff;
+    if (tp < tq) moveDisk(s, p, q); else moveDisk(s, q, p);
+  }
+}
+
+// Hasil benar jika: tidak ada pelanggaran, langkah = 2^n - 1, dan semua cakram berada di tiang tujuan terurut.
+function validasi(s, tujuan) {
+  if (s.violations !== 0) return false;
+  if (s.moves !== Math.pow(2, s.n) - 1) return false;
+  if (s.top[tujuan] !== s.n) return false;
+  for (let i = 0; i < s.n; i++) if (s.pegs[tujuan][i] !== s.n - i) return false;
+  return true;
+}
+
+// Menjalankan satu algoritma satu kali; mengembalikan state akhir.
+function jalankan(algo, n, log) {
+  const s = createState(n);
+  if (log) s.log = [];
+  if (algo === "rec") hanoiRekursif(s, n, 0, 2, 1); else hanoiIteratif(s);
+  return s;
+}
+function tiangTujuan() { return 2; }   // tiang tujuan selalu C
+// CORE-END
+
+/* ===================== PENGUKURAN ===================== */
+function ukur(algo, n) {
+  // Ulangi eksekusi untuk n kecil sampai total waktu cukup besar agar dapat diukur oleh timer browser.
+  let reps = 0, elapsed = 0, valid = true;
+  const t0 = performance.now();
+  do {
+    const s = jalankan(algo, n, false);
+    if (reps === 0) valid = validasi(s, tiangTujuan(algo, n));
+    reps++;
+    elapsed = performance.now() - t0;
+  } while (elapsed < 20 && reps < 100000);
+  return { ms: elapsed / reps, valid };
+}
+
+/* ===================== ANTARMUKA ===================== */
+const $ = id => document.getElementById(id);
+let results = [];
+let stopFlag = false;
+
+function fmtMs(v) {
+  if (v == null) return "-";
+  if (v < 0.001) return v.toExponential(2);
+  if (v < 10) return v.toFixed(4);
+  if (v < 1000) return v.toFixed(2);
+  return v.toLocaleString("id-ID", { maximumFractionDigits: 1 });
+}
+const fmtInt = v => v.toLocaleString("id-ID");
+
+function renderTable() {
+  const body = $("tbody");
+  if (!results.length) { body.innerHTML = '<tr><td colspan="6" class="empty">Belum ada data.</td></tr>'; return; }
+  body.innerHTML = results.map(r => {
+    const ratio = (r.it != null && r.rec != null && r.it > 0) ? (r.rec / r.it).toFixed(2) + "x" : "-";
+    const ok = r.valid ? '<span class="ok">Valid</span>' : '<span class="bad">Tidak valid</span>';
+    return `<tr><td>${r.n}</td><td>${fmtInt(Math.pow(2, r.n) - 1)}</td><td>${fmtMs(r.it)}</td><td>${fmtMs(r.rec)}</td><td>${ratio}</td><td>${ok}</td></tr>`;
+  }).join("");
+  $("csv").disabled = false;
+}
+
+function sleep0() { return new Promise(r => setTimeout(r, 0)); }
+
+async function runTests(values) {
+  const algo = $("algo").value;
+  results = [];
+  stopFlag = false;
+  $("run").disabled = $("single").disabled = true;
+  $("stop").disabled = false;
+  $("bar").style.display = "block";
+  $("csv").disabled = true;
+  renderTable(); drawChart();
+  for (let i = 0; i < values.length; i++) {
+    if (stopFlag) break;
+    const n = values[i];
+    $("status").textContent = `Mengukur n = ${n} (${i + 1} dari ${values.length}) ...`;
+    $("barfill").style.width = (i / values.length * 100) + "%";
+    await sleep0();                         // beri kesempatan UI menggambar ulang
+    const row = { n, it: null, rec: null, valid: true };
+    if (algo === "iter" || algo === "both") { const m = ukur("iter", n); row.it = m.ms; row.valid = row.valid && m.valid; }
+    if (stopFlag) break;
+    await sleep0();
+    if (algo === "rec" || algo === "both") { const m = ukur("rec", n); row.rec = m.ms; row.valid = row.valid && m.valid; }
+    results.push(row);
+    renderTable(); drawChart();
+  }
+  $("barfill").style.width = "100%";
+  $("status").textContent = stopFlag ? "Pengujian dihentikan." : `Selesai: ${results.length} ukuran input diuji.`;
+  $("run").disabled = $("single").disabled = false;
+  $("stop").disabled = true;
+  setTimeout(() => { $("bar").style.display = "none"; }, 800);
+}
+
+function bacaInput() {
+  let a = parseInt($("nmin").value, 10), b = parseInt($("nmax").value, 10), st = parseInt($("nstep").value, 10);
+  const warn = [];
+  if (isNaN(a) || a < 1) { a = 1; warn.push("n awal dibulatkan ke 1."); }
+  if (isNaN(b) || b < 1) { b = 1; warn.push("n akhir dibulatkan ke 1."); }
+  if (a > 30) { a = 30; warn.push("n awal dibatasi maksimal 30."); }
+  if (b > 30) { b = 30; warn.push("n akhir dibatasi maksimal 30."); }
+  if (isNaN(st) || st < 1) { st = 1; warn.push("Kelipatan dibulatkan ke 1."); }
+  if (a > b) { const t = a; a = b; b = t; warn.push("n awal dan n akhir ditukar."); }
+  if (b >= 28) warn.push("n >= 28 memerlukan beberapa detik hingga sekitar 15 detik atau lebih per algoritma (n = 30); tab browser dapat terasa menggantung sementara.");
+  $("warnbox").textContent = warn.join(" ");
+  $("nmin").value = a; $("nmax").value = b; $("nstep").value = st;
+  const vals = [];
+  for (let n = a; n <= b; n += st) vals.push(n);
+  if (vals[vals.length - 1] !== b && (b - a) % st !== 0) { /* biarkan sesuai kelipatan */ }
+  return vals;
+}
+
+$("run").onclick = () => runTests(bacaInput());
+$("single").onclick = () => { const v = bacaInput(); runTests([v[v.length - 1]]); };
+$("stop").onclick = () => { stopFlag = true; };
+
+$("csv").onclick = () => {
+  const head = "n,langkah,iteratif_ms,rekursif_ms,valid\n";
+  const rows = results.map(r => [r.n, Math.pow(2, r.n) - 1, r.it ?? "", r.rec ?? "", r.valid].join(",")).join("\n");
+  const blob = new Blob([head + rows], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "hasil_running_time_hanoi.csv"; a.click();
+};
+
+/* ===================== GRAFIK (canvas) ===================== */
+function drawChart() {
+  const cv = $("chart");
+  const dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth, H = cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, W, H);
+  const css = getComputedStyle(document.documentElement);
+  const cIt = css.getPropertyValue("--it").trim(), cRec = css.getPropertyValue("--rec").trim();
+  const L = 70, R = 20, T = 14, B = 44;
+  const pw = W - L - R, ph = H - T - B;
+  g.font = "12px system-ui, sans-serif";
+  g.fillStyle = "#5d6877"; g.strokeStyle = "#dde1e7";
+
+  if (!results.length) {
+    g.textAlign = "center"; g.fillText("Grafik akan tampil setelah pengujian dijalankan.", W / 2, H / 2);
+    return;
+  }
+  const logy = $("logy").checked;
+  const ns = results.map(r => r.n);
+  const xmin = Math.min(...ns), xmax = Math.max(...ns);
+  const vals = [];
+  results.forEach(r => { if (r.it != null) vals.push(r.it); if (r.rec != null) vals.push(r.rec); });
+  let ymin, ymax;
+  if (logy) {
+    ymin = Math.pow(10, Math.floor(Math.log10(Math.max(1e-6, Math.min(...vals)))));
+    ymax = Math.pow(10, Math.ceil(Math.log10(Math.max(...vals) * 1.0001)));
+    if (ymin === ymax) ymax = ymin * 10;
+  } else { ymin = 0; ymax = Math.max(...vals) * 1.08 || 1; }
+  const X = n => L + (xmax === xmin ? pw / 2 : (n - xmin) / (xmax - xmin) * pw);
+  const Y = v => {
+    if (logy) return T + ph - (Math.log10(Math.max(v, ymin)) - Math.log10(ymin)) / (Math.log10(ymax) - Math.log10(ymin)) * ph;
+    return T + ph - (v - ymin) / (ymax - ymin) * ph;
+  };
+
+  // sumbu Y
+  g.textAlign = "right"; g.textBaseline = "middle";
+  const ticks = [];
+  if (logy) { for (let e = Math.log10(ymin); e <= Math.log10(ymax) + 1e-9; e++) ticks.push(Math.pow(10, Math.round(e))); }
+  else { for (let i = 0; i <= 5; i++) ticks.push(ymax * i / 5); }
+  ticks.forEach(v => {
+    const y = Y(v);
+    g.beginPath(); g.moveTo(L, y); g.lineTo(L + pw, y); g.stroke();
+    g.fillText(fmtMs(v), L - 8, y);
+  });
+  // sumbu X
+  g.textAlign = "center"; g.textBaseline = "top";
+  const nt = Math.min(xmax - xmin + 1, 10);
+  for (let i = 0; i < nt; i++) {
+    const n = nt === 1 ? xmin : Math.round(xmin + (xmax - xmin) * i / (nt - 1));
+    g.fillText(n, X(n), T + ph + 6);
+  }
+  g.fillText("n (jumlah paket / cakram)", L + pw / 2, T + ph + 24);
+  g.save(); g.translate(14, T + ph / 2); g.rotate(-Math.PI / 2);
+  g.fillText("Running time (ms)" + (logy ? ", skala log" : ""), 0, 0); g.restore();
+  g.strokeStyle = "#8b95a3"; g.beginPath(); g.moveTo(L, T); g.lineTo(L, T + ph); g.lineTo(L + pw, T + ph); g.stroke();
+
+  function line(key, color) {
+    const pts = results.filter(r => r[key] != null);
+    if (!pts.length) return;
+    g.strokeStyle = color; g.fillStyle = color; g.lineWidth = 2; g.beginPath();
+    pts.forEach((r, i) => { const x = X(r.n), y = Y(r[key]); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+    g.stroke();
+    pts.forEach(r => { g.beginPath(); g.arc(X(r.n), Y(r[key]), 3, 0, 7); g.fill(); });
+    g.lineWidth = 1;
+  }
+  line("rec", cRec);
+  line("it", cIt);
+}
+$("logy").onchange = drawChart;
+window.addEventListener("resize", drawChart);
+
+/* ===================== CONTOH LANGKAH ===================== */
+$("demo").onclick = () => {
+  let n = Math.max(1, Math.min(5, parseInt($("demon").value, 10) || 3));
+  $("demon").value = n;
+  const nama = ["A", "B", "C"];
+  const algo = $("algo").value === "rec" ? "rec" : "iter";
+  const s = jalankan(algo, n, true);
+  const t = tiangTujuan(algo, n);
+  const baris = s.log.map((m, i) => `${i + 1}. Paket ${m[0]}: ${nama[m[1]]} -> ${nama[m[2]]}`);
+  $("steps").textContent =
+    `Algoritma ${algo === "rec" ? "rekursif" : "iteratif"}, n = ${n}, jumlah langkah = ${s.moves}\n` +
+    baris.join("\n") +
+    `\nHasil: ${validasi(s, t) ? "valid, semua paket berpindah ke tiang " + nama[t] : "TIDAK VALID"}`;
+};
+
+drawChart();
+</script>
+</body>
+</html>
